@@ -1,10 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useEffect,
+  useState,
+} from "react";
+import {
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
 
 import PageShell from "@/components/PageShell";
-import { apiFetch, getStoredUser } from "@/lib/client";
+import {
+  apiFetch,
+  getStoredUser,
+} from "@/lib/client";
 
 const initialForm = {
   title: "",
@@ -85,7 +95,7 @@ function formatDateForInput(value) {
   return `${year}-${month}-${day}`;
 }
 
-export default function PostJobPage() {
+function PostJobPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -988,5 +998,24 @@ export default function PostJobPage() {
         </form>
       </div>
     </PageShell>
+  );
+}
+
+export default function PostJobPage() {
+  return (
+    <Suspense
+      fallback={
+        <PageShell
+          title="Post a Job"
+          description="Create a new opportunity and provide candidates with the information they need."
+        >
+          <div className="empty">
+            Loading...
+          </div>
+        </PageShell>
+      }
+    >
+      <PostJobPageContent />
+    </Suspense>
   );
 }
