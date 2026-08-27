@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -370,7 +371,7 @@ function groupEmployerDepartments(
  * =========================================================
  */
 
-export default function MessagesPage() {
+function MessagesPageContent() {
   const router =
     useRouter();
 
@@ -2764,5 +2765,24 @@ export default function MessagesPage() {
         </div>
       ) : null}
     </PageShell>
+  );
+}
+
+export default function MessagesPage() {
+  return (
+    <Suspense
+      fallback={
+        <PageShell
+          title="Messages"
+          description="View and manage your conversations."
+        >
+          <div className="empty">
+            Loading messages...
+          </div>
+        </PageShell>
+      }
+    >
+      <MessagesPageContent />
+    </Suspense>
   );
 }
