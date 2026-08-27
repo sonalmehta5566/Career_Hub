@@ -1,0 +1,270 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────────
+// USER
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id       Int    @id @default(autoincrement())
+  email    String @unique
+  password String
+
+  // For SEEKER this is the seeker's name.
+  // For EMPLOYER this can contain the registered company name.
+  name String
+
+  // ───────────────────────────────────────────────────────────
+  // COMPANY PROFILE
+  // ───────────────────────────────────────────────────────────
+
+  companyName     String?
+  companyWebsite  String?
+  companyLocation String?
+  companyAbout    String?
+
+  // ───────────────────────────────────────────────────────────
+  // SEEKER CV
+  // ───────────────────────────────────────────────────────────
+
+  cvData     Bytes?
+  cvFileName String?
+  cvMimeType String?
+  cvSize     Int?
+
+  role Role @default(SEEKER)
+
+  // ───────────────────────────────────────────────────────────
+  // RELATIONS
+  // ───────────────────────────────────────────────────────────
+
+  jobs         Job[]
+  applications Application[]
+  skills       Skill[]
+
+  sentJobMessages     JobMessage[] @relation("JobMessageSender")
+  receivedJobMessages JobMessage[] @relation("JobMessageRecipient")
+
+  employerInterviews Interview[] @relation("EmployerInterviews")
+  seekerInterviews   Interview[] @relation("SeekerInterviews")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+// SKILL
+// ─────────────────────────────────────────────────────────────
+
+model Skill {
+  id   Int    @id @default(autoincrement())
+  name String
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, name])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+// JOB
+// ─────────────────────────────────────────────────────────────
+
+model Job {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+
+  // Automatically populated from employer's
+  // registered companyName/name.
+  company String
+
+  location String
+  salary   Int
+  type     JobType  @default(FULL_TIME)
+  deadline DateTime?
+
+  // Phone number entered by employer when posting.
+  contactPhone String?
+
+  // ───────────────────────────────────────────────────────────
+  // JOB DEPARTMENT
+  // ───────────────────────────────────────────────────────────
+
+  // Examples:
+  // CYBERSECURITY
+  // SOFTWARE_DEVELOPMENT
+  // NETWORKING
+  // MARKETING
+  // HUMAN_RESOURCES
+  // OTHER
+  department String?
+
+  // Department head name.
+  // Mainly used for CYBERSECURITY jobs.
+  departmentHeadName String?
+
+  // ───────────────────────────────────────────────────────────
+  // EMPLOYER
+  // ───────────────────────────────────────────────────────────
+
+  employerId Int
+  employer   User @relation(fields: [employerId], references: [id], onDelete: Cascade)
+
+  applications Application[]
+  messages     JobMessage[]
+  interviews   Interview[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+// APPLICATION
+// ─────────────────────────────────────────────────────────────
+
+model Application {
+  id     Int               @id @default(autoincrement())
+  status ApplicationStatus @default(PENDING)
+
+  // ───────────────────────────────────────────────────────────
+  // APPLICATION-SPECIFIC CV
+  //
+  // A snapshot of the CV is stored when the seeker applies.
+  // This prevents a later profile CV upload from replacing
+  // the CV submitted with an older application.
+  // ───────────────────────────────────────────────────────────
+
+  cvData     Bytes?
+  cvFileName String?
+  cvMimeType String?
+  cvSize     Int?
+
+  // Compatibility field.
+  // Kept so existing frontend/backend code does not break.
+  cvUrl String?
+
+  coverLetter       String
+  yearsOfexperience String
+
+  employerRating Int?
+  candidateNotes String?
+
+  seekerId Int
+  seeker   User @relation(fields: [seekerId], references: [id], onDelete: Cascade)
+
+  jobId Int
+  job   Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  interviews Interview[]
+
+  @@unique([jobId, seekerId])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+// JOB MESSAGE
+// ─────────────────────────────────────────────────────────────
+
+model JobMessage {
+  id      Int    @id @default(autoincrement())
+  content String
+
+  senderId Int
+  sender   User @relation("JobMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  recipientId Int
+  recipient   User @relation("JobMessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  jobId Int
+  job   Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  // ───────────────────────────────────────────────────────────
+  // PER-USER CONVERSATION DELETION
+  // ───────────────────────────────────────────────────────────
+
+  // Sender has deleted this conversation/message from
+  // their own view.
+  deletedBySender Boolean @default(false)
+
+  // Recipient has deleted this conversation/message from
+  // their own view.
+  deletedByRecipient Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([jobId, createdAt])
+  @@index([senderId, recipientId])
+  @@index([jobId, senderId, recipientId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// INTERVIEW
+// ─────────────────────────────────────────────────────────────
+
+model Interview {
+  id Int @id @default(autoincrement())
+
+  scheduledAt DateTime
+  status      InterviewStatus @default(SCHEDULED)
+
+  employerId Int
+  employer   User @relation("EmployerInterviews", fields: [employerId], references: [id], onDelete: Cascade)
+
+  seekerId Int
+  seeker   User @relation("SeekerInterviews", fields: [seekerId], references: [id], onDelete: Cascade)
+
+  applicationId Int
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  jobId Int
+  job   Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([employerId, scheduledAt])
+  @@index([seekerId, scheduledAt])
+  @@index([applicationId])
+  @@index([jobId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────────────────────
+
+enum Role {
+  SEEKER
+  EMPLOYER
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  INTERNSHIP
+  CONTRACT
+}
+
+enum ApplicationStatus {
+  APPROVED
+  PENDING
+  DECLINED
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
