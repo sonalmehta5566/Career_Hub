@@ -13,21 +13,9 @@ const ALLOWED_JOB_TYPES = new Set([
   "CONTRACT",
 ]);
 
-const ALLOWED_DEPARTMENTS = new Set([
-  "CYBERSECURITY",
-  "SOFTWARE_DEVELOPMENT",
-  "NETWORKING",
-  "DATA_ANALYTICS",
-  "CLOUD_COMPUTING",
-  "DEVOPS",
-  "MARKETING",
-  "HUMAN_RESOURCES",
-  "OTHER",
-]);
-
 /*
  * =========================================================
- * GET PARTICULAR JOB
+ * GET /api/jobs/[id]
  * =========================================================
  */
 
@@ -37,17 +25,19 @@ export async function GET(
 ) {
   const { id } = await params;
 
-  const jobId = parseInt(id, 10);
+  const jobId = Number(id);
 
-  if (Number.isNaN(jobId)) {
+  if (
+    !Number.isInteger(jobId) ||
+    jobId <= 0
+  ) {
     return errorResponse(
       "Invalid job ID",
       400
     );
   }
 
-  const user =
-    getAuthUser(request);
+  const user = getAuthUser(request);
 
   if (!user) {
     return errorResponse(
@@ -75,6 +65,12 @@ export async function GET(
               companyAbout: true,
             },
           },
+
+          _count: {
+            select: {
+              applications: true,
+            },
+          },
         },
       });
 
@@ -87,9 +83,51 @@ export async function GET(
 
     return successResponse(
       {
-        message:
-          "Job retrieved successfully",
-        data: job,
+        id: job.id,
+
+        title: job.title,
+
+        description:
+          job.description,
+
+        company:
+          job.company,
+
+        location:
+          job.location,
+
+        salary:
+          job.salary,
+
+        type:
+          job.type,
+
+        deadline:
+          job.deadline,
+
+        contactPhone:
+          job.contactPhone || "",
+
+        department:
+          job.department || "",
+
+        departmentHeadName:
+          job.departmentHeadName || "",
+
+        employerId:
+          job.employerId,
+
+        applicationCount:
+          job._count?.applications || 0,
+
+        employer:
+          job.employer,
+        
+        createdAt:
+          job.createdAt,
+
+        updatedAt:
+          job.updatedAt,
       },
       200
     );
@@ -108,7 +146,11 @@ export async function GET(
 
 /*
  * =========================================================
- * UPDATE PARTICULAR JOB
+ * PUT /api/jobs/[id]
+ *
+ * Employer updates their own job.
+ *
+ * Department is FREE TEXT.
  * =========================================================
  */
 
@@ -118,17 +160,19 @@ export async function PUT(
 ) {
   const { id } = await params;
 
-  const jobId = parseInt(id, 10);
+  const jobId = Number(id);
 
-  if (Number.isNaN(jobId)) {
+  if (
+    !Number.isInteger(jobId) ||
+    jobId <= 0
+  ) {
     return errorResponse(
       "Invalid job ID",
       400
     );
   }
 
-  const user =
-    getAuthUser(request);
+  const user = getAuthUser(request);
 
   if (!user) {
     return errorResponse(
@@ -147,7 +191,7 @@ export async function PUT(
   try {
     /*
      * =======================================================
-     * FIND JOB + VERIFY OWNERSHIP
+     * FIND JOB
      * =======================================================
      */
 
@@ -170,12 +214,18 @@ export async function PUT(
       );
     }
 
+    /*
+     * =======================================================
+     * OWNERSHIP
+     * =======================================================
+     */
+
     if (
       Number(existingJob.employerId) !==
       Number(user.id)
     ) {
       return errorResponse(
-        "FORBIDDEN: You can only update your own jobs",
+        "You can only update your own jobs",
         403
       );
     }
@@ -183,48 +233,53 @@ export async function PUT(
     const body =
       await request.json();
 
-    const updateData = {};
-
     /*
      * =======================================================
-     * TITLE
+     * UPDATE DATA
      * =======================================================
      */
 
+    const updateData = {};
+
+    /*
+     * TITLE
+     */
+
     if (
-      typeof body.title ===
-      "string"
+      body.title !== undefined
     ) {
       const title =
-        body.title.trim();
+        typeof body.title === "string"
+          ? body.title.trim()
+          : "";
 
       if (!title) {
         return errorResponse(
-          "Title cannot be empty",
+          "Job title is required",
           400
         );
       }
 
-      updateData.title =
-        title;
+      updateData.title = title;
     }
 
     /*
-     * =======================================================
      * DESCRIPTION
-     * =======================================================
      */
 
     if (
-      typeof body.description ===
-      "string"
+      body.description !==
+      undefined
     ) {
       const description =
-        body.description.trim();
+        typeof body.description ===
+        "string"
+          ? body.description.trim()
+          : "";
 
       if (!description) {
         return errorResponse(
-          "Description cannot be empty",
+          "Job description is required",
           400
         );
       }
@@ -234,71 +289,46 @@ export async function PUT(
     }
 
     /*
-     * =======================================================
      * COMPANY
      *
-     * Always take company from the authenticated
-     * employer account rather than trusting the browser.
-     * =======================================================
-     */
-
-    const employer =
-      await prisma.user.findUnique({
-        where: {
-          id: Number(user.id),
-        },
-
-        select: {
-          id: true,
-          role: true,
-          name: true,
-          companyName: true,
-        },
-      });
-
-    if (!employer) {
-      return errorResponse(
-        "Employer account not found",
-        404
-      );
-    }
-
-    const registeredCompany =
-      employer.companyName?.trim() ||
-      employer.name?.trim() ||
-      "";
-
-    if (!registeredCompany) {
-      return errorResponse(
-        "Registered company name is missing",
-        400
-      );
-    }
-
-    /*
-     * Keep company synchronized with the registered
-     * employer account.
-     */
-
-    updateData.company =
-      registeredCompany;
-
-    /*
-     * =======================================================
-     * LOCATION
-     * =======================================================
+     * Keep company tied to the employer account.
      */
 
     if (
-      typeof body.location ===
-      "string"
+      body.company !== undefined
+    ) {
+      const company =
+        typeof body.company === "string"
+          ? body.company.trim()
+          : "";
+
+      if (!company) {
+        return errorResponse(
+          "Company name is required",
+          400
+        );
+      }
+
+      updateData.company =
+        company;
+    }
+
+    /*
+     * LOCATION
+     */
+
+    if (
+      body.location !== undefined
     ) {
       const location =
-        body.location.trim();
+        typeof body.location ===
+        "string"
+          ? body.location.trim()
+          : "";
 
       if (!location) {
         return errorResponse(
-          "Location cannot be empty",
+          "Location is required",
           400
         );
       }
@@ -308,14 +338,11 @@ export async function PUT(
     }
 
     /*
-     * =======================================================
      * SALARY
-     * =======================================================
      */
 
     if (
-      body.salary !==
-      undefined
+      body.salary !== undefined
     ) {
       const salary =
         Number(body.salary);
@@ -337,17 +364,18 @@ export async function PUT(
     }
 
     /*
-     * =======================================================
      * JOB TYPE
-     * =======================================================
      */
 
     if (
-      typeof body.type ===
-      "string"
+      body.type !== undefined
     ) {
       const type =
-        body.type.toUpperCase();
+        typeof body.type === "string"
+          ? body.type
+              .trim()
+              .toUpperCase()
+          : "";
 
       if (
         !ALLOWED_JOB_TYPES.has(
@@ -360,29 +388,19 @@ export async function PUT(
         );
       }
 
-      updateData.type =
-        type;
+      updateData.type = type;
     }
 
     /*
-     * =======================================================
      * DEADLINE
-     * =======================================================
      */
 
     if (
-      body.deadline !==
-      undefined
+      body.deadline !== undefined
     ) {
-      /*
-       * Allow the employer to remove the deadline.
-       */
-
       if (
-        body.deadline ===
-        null ||
-        body.deadline ===
-        ""
+        body.deadline === null ||
+        body.deadline === ""
       ) {
         updateData.deadline =
           null;
@@ -409,9 +427,7 @@ export async function PUT(
     }
 
     /*
-     * =======================================================
      * CONTACT PHONE
-     * =======================================================
      */
 
     if (
@@ -419,9 +435,10 @@ export async function PUT(
       undefined
     ) {
       const contactPhone =
-        String(
-          body.contactPhone || ""
-        ).trim();
+        typeof body.contactPhone ===
+        "string"
+          ? body.contactPhone.trim()
+          : "";
 
       if (!contactPhone) {
         return errorResponse(
@@ -451,6 +468,12 @@ export async function PUT(
     /*
      * =======================================================
      * DEPARTMENT
+     *
+     * FREE TEXT ONLY
+     *
+     * NO DROPDOWN
+     * NO ALLOWED_DEPARTMENTS
+     * NO UPPERCASE CONVERSION
      * =======================================================
      */
 
@@ -459,17 +482,24 @@ export async function PUT(
       undefined
     ) {
       const department =
-        String(
-          body.department || ""
-        ).trim().toUpperCase();
+        typeof body.department ===
+        "string"
+          ? body.department.trim()
+          : "";
+
+      if (!department) {
+        return errorResponse(
+          "Department name is required",
+          400
+        );
+      }
 
       if (
-        !ALLOWED_DEPARTMENTS.has(
-          department
-        )
+        department.length >
+        150
       ) {
         return errorResponse(
-          "Invalid department",
+          "Department name must be 150 characters or less",
           400
         );
       }
@@ -489,10 +519,10 @@ export async function PUT(
       undefined
     ) {
       const departmentHeadName =
-        String(
-          body.departmentHeadName ||
-            ""
-        ).trim();
+        typeof body.departmentHeadName ===
+        "string"
+          ? body.departmentHeadName.trim()
+          : "";
 
       if (
         !departmentHeadName
@@ -519,53 +549,7 @@ export async function PUT(
 
     /*
      * =======================================================
-     * ENSURE DEPARTMENT + HEAD ARE PRESENT
-     * =======================================================
-     *
-     * Because your current posting form requires both,
-     * make sure an edit cannot accidentally remove them.
-     */
-
-    if (
-      updateData.department ===
-      undefined ||
-      updateData.departmentHeadName ===
-      undefined
-    ) {
-      const currentJob =
-        await prisma.job.findUnique({
-          where: {
-            id: jobId,
-          },
-
-          select: {
-            department: true,
-            departmentHeadName: true,
-          },
-        });
-
-      if (
-        updateData.department ===
-          undefined &&
-        currentJob?.department
-      ) {
-        updateData.department =
-          currentJob.department;
-      }
-
-      if (
-        updateData.departmentHeadName ===
-          undefined &&
-        currentJob?.departmentHeadName
-      ) {
-        updateData.departmentHeadName =
-          currentJob.departmentHeadName;
-      }
-    }
-
-    /*
-     * =======================================================
-     * UPDATE
+     * UPDATE JOB
      * =======================================================
      */
 
@@ -589,25 +573,91 @@ export async function PUT(
               companyAbout: true,
             },
           },
+
+          _count: {
+            select: {
+              applications: true,
+            },
+          },
         },
       });
 
     return successResponse(
       {
-        message:
-          "Job updated successfully",
-        data: updatedJob,
+        id:
+          updatedJob.id,
+
+        title:
+          updatedJob.title,
+
+        description:
+          updatedJob.description,
+
+        company:
+          updatedJob.company,
+
+        location:
+          updatedJob.location,
+
+        salary:
+          updatedJob.salary,
+
+        type:
+          updatedJob.type,
+
+        deadline:
+          updatedJob.deadline,
+
+        contactPhone:
+          updatedJob.contactPhone ||
+          "",
+
+        department:
+          updatedJob.department ||
+          "",
+
+        departmentHeadName:
+          updatedJob.departmentHeadName ||
+          "",
+
+        employerId:
+          updatedJob.employerId,
+
+        applicationCount:
+          updatedJob._count
+            ?.applications ||
+          0,
+
+        employer:
+          updatedJob.employer,
+
+        createdAt:
+          updatedJob.createdAt,
+
+        updatedAt:
+          updatedJob.updatedAt,
       },
       200
     );
   } catch (error) {
     console.error(
-      "[Jobs PUT]",
+      "[Jobs PUT ID]",
       error
     );
 
+    if (
+      error?.code ===
+      "P2025"
+    ) {
+      return errorResponse(
+        "Job does not exist",
+        404
+      );
+    }
+
     return errorResponse(
-      "Unable to update job",
+      error?.message ||
+        "Unable to update job",
       500
     );
   }
@@ -615,7 +665,9 @@ export async function PUT(
 
 /*
  * =========================================================
- * DELETE PARTICULAR JOB
+ * DELETE /api/jobs/[id]
+ *
+ * Employer deletes their own job.
  * =========================================================
  */
 
@@ -625,17 +677,19 @@ export async function DELETE(
 ) {
   const { id } = await params;
 
-  const jobId = parseInt(id, 10);
+  const jobId = Number(id);
 
-  if (Number.isNaN(jobId)) {
+  if (
+    !Number.isInteger(jobId) ||
+    jobId <= 0
+  ) {
     return errorResponse(
       "Invalid job ID",
       400
     );
   }
 
-  const user =
-    getAuthUser(request);
+  const user = getAuthUser(request);
 
   if (!user) {
     return errorResponse(
@@ -646,12 +700,18 @@ export async function DELETE(
 
   if (user.role !== "EMPLOYER") {
     return errorResponse(
-      "FORBIDDEN",
+      "Only employers can delete jobs",
       403
     );
   }
 
   try {
+    /*
+     * =======================================================
+     * FIND JOB
+     * =======================================================
+     */
+
     const existingJob =
       await prisma.job.findUnique({
         where: {
@@ -671,39 +731,66 @@ export async function DELETE(
       );
     }
 
+    /*
+     * =======================================================
+     * OWNERSHIP
+     * =======================================================
+     */
+
     if (
       Number(existingJob.employerId) !==
       Number(user.id)
     ) {
       return errorResponse(
-        "FORBIDDEN: You can only delete your own jobs",
+        "You can only delete your own jobs",
         403
       );
     }
 
-    const deletedJob =
-      await prisma.job.delete({
-        where: {
-          id: jobId,
-        },
-      });
+    /*
+     * =======================================================
+     * DELETE
+     *
+     * Prisma relations in your schema use onDelete:
+     * Cascade, so related applications/messages/
+     * interviews are removed appropriately.
+     * =======================================================
+     */
+
+    await prisma.job.delete({
+      where: {
+        id: jobId,
+      },
+    });
 
     return successResponse(
       {
+        deleted: true,
+        id: jobId,
         message:
           "Job deleted successfully",
-        data: deletedJob,
       },
       200
     );
   } catch (error) {
     console.error(
-      "[Jobs DELETE]",
+      "[Jobs DELETE ID]",
       error
     );
 
+    if (
+      error?.code ===
+      "P2025"
+    ) {
+      return errorResponse(
+        "Job does not exist",
+        404
+      );
+    }
+
     return errorResponse(
-      "Unable to delete job",
+      error?.message ||
+        "Unable to delete job",
       500
     );
   }

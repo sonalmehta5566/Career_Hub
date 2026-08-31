@@ -16,8 +16,6 @@ model User {
   email    String @unique
   password String
 
-  // For SEEKER this is the seeker's name.
-  // For EMPLOYER this can contain the registered company name.
   name String
 
   // ───────────────────────────────────────────────────────────
@@ -54,8 +52,55 @@ model User {
   employerInterviews Interview[] @relation("EmployerInterviews")
   seekerInterviews   Interview[] @relation("SeekerInterviews")
 
+  // ───────────────────────────────────────────────────────────
+  // NOTIFICATIONS
+  // ───────────────────────────────────────────────────────────
+
+  notifications Notification[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// ─────────────────────────────────────────────────────────────
+// NOTIFICATION
+// ─────────────────────────────────────────────────────────────
+
+model Notification {
+  id Int @id @default(autoincrement())
+
+  // The user who OWNS this notification.
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // application / message / interview
+  kind String
+
+  // Stable identifier for the event.
+  //
+  // Examples:
+  // application-12-PENDING
+  // application-12-APPROVED
+  // message-45
+  // interview-7
+  referenceKey String
+
+  title   String
+  message String
+
+  href String?
+
+  isRead Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Prevent the same notification from being created twice
+  // for the same user.
+  @@unique([userId, referenceKey])
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -84,38 +129,17 @@ model Job {
   title       String
   description String
 
-  // Automatically populated from employer's
-  // registered companyName/name.
   company String
 
   location String
   salary   Int
-  type     JobType  @default(FULL_TIME)
+  type     JobType @default(FULL_TIME)
   deadline DateTime?
 
-  // Phone number entered by employer when posting.
   contactPhone String?
 
-  // ───────────────────────────────────────────────────────────
-  // JOB DEPARTMENT
-  // ───────────────────────────────────────────────────────────
-
-  // Examples:
-  // CYBERSECURITY
-  // SOFTWARE_DEVELOPMENT
-  // NETWORKING
-  // MARKETING
-  // HUMAN_RESOURCES
-  // OTHER
-  department String?
-
-  // Department head name.
-  // Mainly used for CYBERSECURITY jobs.
+  department        String?
   departmentHeadName String?
-
-  // ───────────────────────────────────────────────────────────
-  // EMPLOYER
-  // ───────────────────────────────────────────────────────────
 
   employerId Int
   employer   User @relation(fields: [employerId], references: [id], onDelete: Cascade)
@@ -136,21 +160,11 @@ model Application {
   id     Int               @id @default(autoincrement())
   status ApplicationStatus @default(PENDING)
 
-  // ───────────────────────────────────────────────────────────
-  // APPLICATION-SPECIFIC CV
-  //
-  // A snapshot of the CV is stored when the seeker applies.
-  // This prevents a later profile CV upload from replacing
-  // the CV submitted with an older application.
-  // ───────────────────────────────────────────────────────────
-
   cvData     Bytes?
   cvFileName String?
   cvMimeType String?
   cvSize     Int?
 
-  // Compatibility field.
-  // Kept so existing frontend/backend code does not break.
   cvUrl String?
 
   coverLetter       String
@@ -190,16 +204,7 @@ model JobMessage {
   jobId Int
   job   Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
-  // ───────────────────────────────────────────────────────────
-  // PER-USER CONVERSATION DELETION
-  // ───────────────────────────────────────────────────────────
-
-  // Sender has deleted this conversation/message from
-  // their own view.
-  deletedBySender Boolean @default(false)
-
-  // Recipient has deleted this conversation/message from
-  // their own view.
+  deletedBySender    Boolean @default(false)
   deletedByRecipient Boolean @default(false)
 
   createdAt DateTime @default(now())

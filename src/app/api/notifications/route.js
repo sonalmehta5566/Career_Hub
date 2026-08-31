@@ -11,6 +11,50 @@ import {
   prisma,
 } from "@/lib/db";
 
+// ============================================================
+// CREATE / UPDATE NOTIFICATION RECORD
+// ============================================================
+
+async function ensureNotification({
+  userId,
+  kind,
+  referenceKey,
+  title,
+  message,
+  href,
+  createdAt,
+}) {
+  return prisma.notification.upsert({
+    where: {
+      userId_referenceKey: {
+        userId,
+        referenceKey,
+      },
+    },
+
+    update: {
+      title,
+      message,
+      href,
+    },
+
+    create: {
+      userId,
+      kind,
+      referenceKey,
+      title,
+      message,
+      href,
+      createdAt:
+        createdAt || new Date(),
+    },
+  });
+}
+
+// ============================================================
+// GET NOTIFICATIONS
+// ============================================================
+
 export async function GET(request) {
   const user = getAuthUser(request);
 
@@ -34,17 +78,14 @@ export async function GET(request) {
       );
     }
 
-    const items = [];
-
-    // =========================================================
+    // ========================================================
     // SEEKER
-    // =========================================================
+    // ========================================================
 
     if (user.role === "SEEKER") {
-      // =======================================================
-      // APPLICATIONS
-      // ONLY applications belonging to THIS seeker.
-      // =======================================================
+      // ------------------------------------------------------
+      // APPLICATION NOTIFICATIONS
+      // ------------------------------------------------------
 
       const applications =
         await prisma.application.findMany({
@@ -73,9 +114,13 @@ export async function GET(request) {
             application.status || ""
           ).toUpperCase();
 
-        items.push({
-          id:
-            `seeker-${userId}-application-${application.id}-${status}`,
+        await ensureNotification({
+          userId,
+
+          kind: "application",
+
+          referenceKey:
+            `application-${application.id}-${status}`,
 
           title:
             `Application ${status.toLowerCase()}`,
@@ -83,21 +128,17 @@ export async function GET(request) {
           message:
             `${application.job.title} is currently ${status.toLowerCase()}.`,
 
-          createdAt:
-            application.updatedAt,
-
-          kind:
-            "application",
-
           href:
             "/applications",
+
+          createdAt:
+            application.updatedAt,
         });
       }
 
-      // =======================================================
-      // MESSAGES
-      // ONLY messages sent TO THIS seeker.
-      // =======================================================
+      // ------------------------------------------------------
+      // MESSAGE NOTIFICATIONS
+      // ------------------------------------------------------
 
       const messages =
         await prisma.jobMessage.findMany({
@@ -127,9 +168,13 @@ export async function GET(request) {
         });
 
       for (const message of messages) {
-        items.push({
-          id:
-            `seeker-${userId}-message-${message.id}`,
+        await ensureNotification({
+          userId,
+
+          kind: "message",
+
+          referenceKey:
+            `message-${message.id}`,
 
           title:
             `New message from ${
@@ -143,21 +188,17 @@ export async function GET(request) {
               "your application"
             }`,
 
-          createdAt:
-            message.createdAt,
-
-          kind:
-            "message",
-
           href:
             "/messages",
+
+          createdAt:
+            message.createdAt,
         });
       }
 
-      // =======================================================
-      // INTERVIEWS
-      // ONLY interviews belonging to THIS seeker.
-      // =======================================================
+      // ------------------------------------------------------
+      // INTERVIEW NOTIFICATIONS
+      // ------------------------------------------------------
 
       const interviews =
         await prisma.interview.findMany({
@@ -190,9 +231,13 @@ export async function GET(request) {
         });
 
       for (const interview of interviews) {
-        items.push({
-          id:
-            `seeker-${userId}-interview-${interview.id}`,
+        await ensureNotification({
+          userId,
+
+          kind: "interview",
+
+          referenceKey:
+            `interview-${interview.id}`,
 
           title:
             "Interview scheduled",
@@ -206,28 +251,25 @@ export async function GET(request) {
               "the employer"
             }.`,
 
-          createdAt:
-            interview.createdAt,
-
-          kind:
-            "interview",
-
           href:
             "/jobs/interviews",
+
+          createdAt:
+            interview.createdAt,
         });
       }
     }
 
-    // =========================================================
+    // ========================================================
     // EMPLOYER
-    // =========================================================
+    // ========================================================
 
-    else if (user.role === "EMPLOYER") {
-      // =======================================================
-      // APPLICATIONS
-      //
-      // ONLY applications for jobs owned by THIS employer.
-      // =======================================================
+    else if (
+      user.role === "EMPLOYER"
+    ) {
+      // ------------------------------------------------------
+      // APPLICATION NOTIFICATIONS
+      // ------------------------------------------------------
 
       const applications =
         await prisma.application.findMany({
@@ -259,9 +301,13 @@ export async function GET(request) {
         });
 
       for (const application of applications) {
-        items.push({
-          id:
-            `employer-${userId}-application-${application.id}`,
+        await ensureNotification({
+          userId,
+
+          kind: "application",
+
+          referenceKey:
+            `application-${application.id}`,
 
           title:
             "New application",
@@ -275,22 +321,17 @@ export async function GET(request) {
               "your job"
             }.`,
 
-          createdAt:
-            application.createdAt,
-
-          kind:
-            "application",
-
           href:
             "/applications",
+
+          createdAt:
+            application.createdAt,
         });
       }
 
-      // =======================================================
-      // MESSAGES
-      //
-      // ONLY messages sent TO THIS employer.
-      // =======================================================
+      // ------------------------------------------------------
+      // MESSAGE NOTIFICATIONS
+      // ------------------------------------------------------
 
       const messages =
         await prisma.jobMessage.findMany({
@@ -320,9 +361,13 @@ export async function GET(request) {
         });
 
       for (const message of messages) {
-        items.push({
-          id:
-            `employer-${userId}-message-${message.id}`,
+        await ensureNotification({
+          userId,
+
+          kind: "message",
+
+          referenceKey:
+            `message-${message.id}`,
 
           title:
             `New message from ${
@@ -336,29 +381,19 @@ export async function GET(request) {
               "your job"
             }`,
 
-          createdAt:
-            message.createdAt,
-
-          kind:
-            "message",
-
           href:
             "/messages",
+
+          createdAt:
+            message.createdAt,
         });
       }
 
-      // =======================================================
+      // ------------------------------------------------------
       // IMPORTANT
-      //
-      // NO INTERVIEW NOTIFICATIONS FOR EMPLOYERS.
-      //
-      // Interview notifications belong to the seeker.
-      // =======================================================
+      // NO EMPLOYER INTERVIEW NOTIFICATION.
+      // ------------------------------------------------------
     }
-
-    // =========================================================
-    // UNKNOWN ROLE
-    // =========================================================
 
     else {
       return successResponse(
@@ -367,26 +402,25 @@ export async function GET(request) {
       );
     }
 
-    // =========================================================
-    // SORT NEWEST FIRST
-    // =========================================================
+    // ========================================================
+    // GET PERSISTENT NOTIFICATIONS
+    // ========================================================
 
-    items.sort(
-      (a, b) =>
-        new Date(
-          b.createdAt
-        ).getTime() -
-        new Date(
-          a.createdAt
-        ).getTime()
-    );
+    const notifications =
+      await prisma.notification.findMany({
+        where: {
+          userId,
+        },
 
-    // =========================================================
-    // RETURN ONLY LATEST 50
-    // =========================================================
+        orderBy: {
+          createdAt: "desc",
+        },
+
+        take: 50,
+      });
 
     return successResponse(
-      items.slice(0, 50),
+      notifications,
       200
     );
   } catch (error) {
@@ -397,6 +431,132 @@ export async function GET(request) {
 
     return errorResponse(
       "Unable to load notifications",
+      500
+    );
+  }
+}
+
+// ============================================================
+// PATCH - MARK READ
+// ============================================================
+
+export async function PATCH(request) {
+  const user = getAuthUser(request);
+
+  if (!user) {
+    return errorResponse(
+      "UNAUTHORIZED",
+      401
+    );
+  }
+
+  try {
+    const userId = Number(user.id);
+
+    if (
+      !Number.isInteger(userId) ||
+      userId <= 0
+    ) {
+      return errorResponse(
+        "Invalid user",
+        401
+      );
+    }
+
+    const body =
+      await request.json();
+
+    // ========================================================
+    // MARK ALL AS READ
+    // ========================================================
+
+    if (
+      body?.markAll === true
+    ) {
+      await prisma.notification.updateMany({
+        where: {
+          userId,
+
+          isRead: false,
+        },
+
+        data: {
+          isRead: true,
+        },
+      });
+
+      return successResponse(
+        {
+          message:
+            "All notifications marked as read",
+        },
+        200
+      );
+    }
+
+    // ========================================================
+    // MARK SINGLE AS READ
+    // ========================================================
+
+    const notificationId =
+      Number(
+        body?.id
+      );
+
+    if (
+      !Number.isInteger(
+        notificationId
+      ) ||
+      notificationId <= 0
+    ) {
+      return errorResponse(
+        "Invalid notification ID",
+        400
+      );
+    }
+
+    const notification =
+      await prisma.notification.findFirst({
+        where: {
+          id: notificationId,
+
+          // CRITICAL:
+          // A user can ONLY modify their
+          // own notification.
+          userId,
+        },
+      });
+
+    if (!notification) {
+      return errorResponse(
+        "Notification not found",
+        404
+      );
+    }
+
+    const updated =
+      await prisma.notification.update({
+        where: {
+          id: notification.id,
+        },
+
+        data: {
+          isRead: true,
+        },
+      });
+
+    return successResponse(
+      updated,
+      200
+    );
+  } catch (error) {
+    console.error(
+      "[Notifications PATCH]",
+      error
+    );
+
+    return errorResponse(
+      "Unable to update notification",
       500
     );
   }

@@ -5,12 +5,14 @@ import {
   useEffect,
   useState,
 } from "react";
+
 import {
   useRouter,
   useSearchParams,
 } from "next/navigation";
 
 import PageShell from "@/components/PageShell";
+
 import {
   apiFetch,
   getStoredUser,
@@ -28,45 +30,6 @@ const initialForm = {
   department: "",
   departmentHeadName: "",
 };
-
-const DEPARTMENTS = [
-  {
-    value: "CYBERSECURITY",
-    label: "Cybersecurity",
-  },
-  {
-    value: "SOFTWARE_DEVELOPMENT",
-    label: "Software Development",
-  },
-  {
-    value: "NETWORKING",
-    label: "Networking",
-  },
-  {
-    value: "DATA_ANALYTICS",
-    label: "Data Analytics",
-  },
-  {
-    value: "CLOUD_COMPUTING",
-    label: "Cloud Computing",
-  },
-  {
-    value: "DEVOPS",
-    label: "DevOps",
-  },
-  {
-    value: "MARKETING",
-    label: "Marketing",
-  },
-  {
-    value: "HUMAN_RESOURCES",
-    label: "Human Resources",
-  },
-  {
-    value: "OTHER",
-    label: "Other",
-  },
-];
 
 function formatDateForInput(value) {
   if (!value) return "";
@@ -237,6 +200,12 @@ function PostJobPageContent() {
                 job.contactPhone ||
                 "",
 
+              /*
+               * Department is now a free-text field.
+               * Whatever was previously saved is loaded
+               * directly into the input.
+               */
+
               department:
                 job.department ||
                 "",
@@ -396,11 +365,13 @@ function PostJobPageContent() {
 
     /*
      * DEPARTMENT
+     *
+     * Department is now free text.
      */
 
-    if (!form.department) {
+    if (!form.department.trim()) {
       setError(
-        "Please select a department."
+        "Please enter the department name."
       );
       return;
     }
@@ -472,8 +443,12 @@ function PostJobPageContent() {
         contactPhone:
           form.contactPhone.trim(),
 
+        /*
+         * Free-text department.
+         */
+
         department:
-          form.department,
+          form.department.trim(),
 
         departmentHeadName:
           form.departmentHeadName.trim(),
@@ -691,13 +666,14 @@ function PostJobPageContent() {
             </h2>
 
             <p className="mt-1 text-sm text-slate-500">
-              Select the department and provide the
-              department head's name.
+              Enter the department and department head
+              for this position.
             </p>
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
-            {/* DEPARTMENT */}
+
+            {/* DEPARTMENT — FREE TEXT */}
 
             <div>
               <label
@@ -707,34 +683,21 @@ function PostJobPageContent() {
                 Job Department
               </label>
 
-              <select
+              <input
                 id="department"
                 name="department"
+                type="text"
+                required
                 value={form.department}
                 onChange={handleChange}
+                placeholder="e.g. Cybersecurity"
                 className="field"
                 disabled={saving}
-                required
-              >
-                <option value="">
-                  Select department
-                </option>
+              />
 
-                {DEPARTMENTS.map(
-                  (department) => (
-                    <option
-                      key={
-                        department.value
-                      }
-                      value={
-                        department.value
-                      }
-                    >
-                      {department.label}
-                    </option>
-                  )
-                )}
-              </select>
+              <p className="mt-2 text-xs text-slate-500">
+                Enter the department name manually.
+              </p>
             </div>
 
             {/* DEPARTMENT HEAD */}
@@ -756,12 +719,7 @@ function PostJobPageContent() {
                   form.departmentHeadName
                 }
                 onChange={handleChange}
-                placeholder={
-                  form.department ===
-                  "CYBERSECURITY"
-                    ? "e.g. John Doe"
-                    : "Enter department head name"
-                }
+                placeholder="e.g. John Doe"
                 className="field"
                 disabled={saving}
               />
@@ -771,6 +729,7 @@ function PostJobPageContent() {
                 this department.
               </p>
             </div>
+
           </div>
 
           {/* =================================================
@@ -789,6 +748,7 @@ function PostJobPageContent() {
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
+
             {/* LOCATION */}
 
             <div>
@@ -896,6 +856,7 @@ function PostJobPageContent() {
                 disabled={saving}
               />
             </div>
+
           </div>
 
           {/* =================================================
@@ -922,6 +883,7 @@ function PostJobPageContent() {
             </label>
 
             <div className="relative">
+
               <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg">
                 📞
               </span>
@@ -937,6 +899,7 @@ function PostJobPageContent() {
                 className="field pl-11"
                 disabled={saving}
               />
+
             </div>
 
             <p className="mt-2 text-xs text-slate-500">
@@ -970,6 +933,7 @@ function PostJobPageContent() {
               ================================================= */}
 
           <div className="flex flex-col gap-3 border-t border-slate-800 pt-6 sm:flex-row">
+
             <button
               type="submit"
               disabled={saving}
@@ -994,7 +958,9 @@ function PostJobPageContent() {
             >
               Cancel
             </button>
+
           </div>
+
         </form>
       </div>
     </PageShell>

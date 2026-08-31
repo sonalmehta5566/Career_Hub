@@ -1,6 +1,9 @@
 import bcrypt from "bcryptjs";
+
 import { prisma } from "@/lib/db";
+
 import { getAuthUser } from "@/lib/auth";
+
 import {
   successResponse,
   errorResponse,
@@ -10,7 +13,10 @@ export async function PATCH(request) {
   const user = getAuthUser(request);
 
   if (!user) {
-    return errorResponse("UNAUTHORIZED", 401);
+    return errorResponse(
+      "UNAUTHORIZED",
+      401
+    );
   }
 
   try {
@@ -23,7 +29,8 @@ export async function PATCH(request) {
       );
     }
 
-    const body = await request.json();
+    const body =
+      await request.json();
 
     const currentPassword =
       typeof body.currentPassword === "string"
@@ -58,14 +65,20 @@ export async function PATCH(request) {
       );
     }
 
-    if (newPassword !== confirmPassword) {
+    if (
+      newPassword !==
+      confirmPassword
+    ) {
       return errorResponse(
         "New password and confirmation do not match",
         400
       );
     }
 
-    if (currentPassword === newPassword) {
+    if (
+      currentPassword ===
+      newPassword
+    ) {
       return errorResponse(
         "New password must be different from your current password",
         400
@@ -77,6 +90,7 @@ export async function PATCH(request) {
         where: {
           id: userId,
         },
+
         select: {
           id: true,
           password: true,
@@ -113,8 +127,10 @@ export async function PATCH(request) {
       where: {
         id: userId,
       },
+
       data: {
-        password: hashedPassword,
+        password:
+          hashedPassword,
       },
     });
 

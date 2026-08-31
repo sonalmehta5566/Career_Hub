@@ -18,18 +18,6 @@ const ALLOWED_JOB_TYPES = new Set([
   "CONTRACT",
 ]);
 
-const ALLOWED_DEPARTMENTS = new Set([
-  "CYBERSECURITY",
-  "SOFTWARE_DEVELOPMENT",
-  "NETWORKING",
-  "DATA_ANALYTICS",
-  "CLOUD_COMPUTING",
-  "DEVOPS",
-  "MARKETING",
-  "HUMAN_RESOURCES",
-  "OTHER",
-]);
-
 /*
  * =========================================================
  * GET /api/jobs
@@ -144,11 +132,6 @@ export async function GET(request) {
               job.employer
                 ?.email ||
               "",
-
-            /*
-             * Keep department information
-             * available to the seeker side.
-             */
 
             department:
               job.department ||
@@ -359,11 +342,6 @@ export async function GET(request) {
                 ?.email ||
               "",
 
-            /*
-             * IMPORTANT:
-             * Return the saved department values.
-             */
-
             department:
               job.department ||
               "",
@@ -518,11 +496,7 @@ export async function POST(request) {
 
     /*
      * =======================================================
-     * READ ALL FIELDS
-     *
-     * IMPORTANT:
-     * department and departmentHeadName were previously
-     * missing here. That was the reason they were not saved.
+     * READ FIELDS
      * =======================================================
      */
 
@@ -541,74 +515,67 @@ export async function POST(request) {
 
     /*
      * =======================================================
-     * REQUIRED FIELDS
-     * =======================================================
-     */
-
-    if (
-      !title ||
-      !description ||
-      !company ||
-      !location ||
-      salary ===
-        undefined ||
-      salary === null ||
-      !contactPhone ||
-      !department ||
-      !departmentHeadName
-    ) {
-      return errorResponse(
-        "Title, description, company, location, salary, contact phone, department, and department head are required",
-        400
-      );
-    }
-
-    /*
-     * =======================================================
      * CLEAN INPUT
      * =======================================================
      */
 
     const cleanTitle =
-      String(
-        title
-      ).trim();
+      typeof title === "string"
+        ? title.trim()
+        : "";
 
     const cleanDescription =
-      String(
-        description
-      ).trim();
+      typeof description === "string"
+        ? description.trim()
+        : "";
 
     const cleanCompany =
-      String(
-        company
-      ).trim();
+      typeof company === "string"
+        ? company.trim()
+        : "";
 
     const cleanLocation =
-      String(
-        location
-      ).trim();
+      typeof location === "string"
+        ? location.trim()
+        : "";
 
     const cleanPhone =
-      String(
-        contactPhone
-      ).trim();
-
-    const cleanDepartment =
-      String(
-        department
-      )
-        .trim()
-        .toUpperCase();
-
-    const cleanDepartmentHead =
-      String(
-        departmentHeadName
-      ).trim();
+      typeof contactPhone === "string"
+        ? contactPhone.trim()
+        : "";
 
     /*
      * =======================================================
-     * VALIDATE TEXT
+     * DEPARTMENT
+     *
+     * FREE TEXT.
+     *
+     * DO NOT:
+     * - convert to uppercase
+     * - compare against a list
+     * =======================================================
+     */
+
+    const cleanDepartment =
+      typeof department === "string"
+        ? department.trim()
+        : "";
+
+    /*
+     * =======================================================
+     * DEPARTMENT HEAD
+     * =======================================================
+     */
+
+    const cleanDepartmentHead =
+      typeof departmentHeadName ===
+      "string"
+        ? departmentHeadName.trim()
+        : "";
+
+    /*
+     * =======================================================
+     * REQUIRED FIELDS
      * =======================================================
      */
 
@@ -640,28 +607,22 @@ export async function POST(request) {
       );
     }
 
-    /*
-     * =======================================================
-     * DEPARTMENT
-     * =======================================================
-     */
-
-    if (
-      !ALLOWED_DEPARTMENTS.has(
-        cleanDepartment
-      )
-    ) {
+    if (!cleanDepartment) {
       return errorResponse(
-        "Invalid department",
+        "Department name is required",
         400
       );
     }
 
-    /*
-     * =======================================================
-     * DEPARTMENT HEAD
-     * =======================================================
-     */
+    if (
+      cleanDepartment.length >
+      150
+    ) {
+      return errorResponse(
+        "Department name must be 150 characters or less",
+        400
+      );
+    }
 
     if (!cleanDepartmentHead) {
       return errorResponse(
@@ -708,12 +669,10 @@ export async function POST(request) {
      */
 
     const jobType =
-      String(
-        type ||
-          "FULL_TIME"
-      )
-        .trim()
-        .toUpperCase();
+      typeof type === "string" &&
+      type.trim()
+        ? type.trim().toUpperCase()
+        : "FULL_TIME";
 
     if (
       !ALLOWED_JOB_TYPES.has(
@@ -731,6 +690,13 @@ export async function POST(request) {
      * PHONE
      * =======================================================
      */
+
+    if (!cleanPhone) {
+      return errorResponse(
+        "Contact phone number is required",
+        400
+      );
+    }
 
     const phonePattern =
       /^[+]?[\d\s().-]{7,20}$/;
@@ -755,7 +721,11 @@ export async function POST(request) {
     let parsedDeadline =
       null;
 
-    if (deadline) {
+    if (
+      deadline !== undefined &&
+      deadline !== null &&
+      deadline !== ""
+    ) {
       parsedDeadline =
         new Date(
           deadline
@@ -780,23 +750,21 @@ export async function POST(request) {
      */
 
     const employer =
-      await prisma.user.findUnique(
-        {
-          where: {
-            id: Number(
-              user.id
-            ),
-          },
+      await prisma.user.findUnique({
+        where: {
+          id: Number(
+            user.id
+          ),
+        },
 
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            companyName: true,
-            role: true,
-          },
-        }
-      );
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          companyName: true,
+          role: true,
+        },
+      });
 
     if (!employer) {
       return errorResponse(
@@ -819,76 +787,71 @@ export async function POST(request) {
      * =======================================================
      * CREATE JOB
      * =======================================================
-     *
-     * IMPORTANT:
-     * These two fields are now actually persisted:
-     *
-     * department
-     * departmentHeadName
-     * =======================================================
      */
 
     const job =
-      await prisma.job.create(
-        {
-          data: {
-            title:
-              cleanTitle,
+      await prisma.job.create({
+        data: {
+          title:
+            cleanTitle,
 
-            description:
-              cleanDescription,
+          description:
+            cleanDescription,
 
-            company:
-              cleanCompany,
+          company:
+            cleanCompany,
 
-            location:
-              cleanLocation,
+          location:
+            cleanLocation,
 
-            salary:
-              Math.round(
-                numericSalary
-              ),
+          salary:
+            Math.round(
+              numericSalary
+            ),
 
-            type:
-              jobType,
+          type:
+            jobType,
 
-            deadline:
-              parsedDeadline,
+          deadline:
+            parsedDeadline,
 
-            contactPhone:
-              cleanPhone,
+          contactPhone:
+            cleanPhone,
 
-            department:
-              cleanDepartment,
+          /*
+           * FREE TEXT DEPARTMENT
+           */
 
-            departmentHeadName:
-              cleanDepartmentHead,
+          department:
+            cleanDepartment,
 
-            employerId:
-              Number(
-                user.id
-              ),
-          },
+          departmentHeadName:
+            cleanDepartmentHead,
 
-          include: {
-            employer: {
-              select: {
-                id: true,
-                email: true,
-                name: true,
-                companyName: true,
-                companyWebsite: true,
-                companyLocation: true,
-                companyAbout: true,
-              },
+          employerId:
+            Number(
+              user.id
+            ),
+        },
+
+        include: {
+          employer: {
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              companyName: true,
+              companyWebsite: true,
+              companyLocation: true,
+              companyAbout: true,
             },
           },
-        }
-      );
+        },
+      });
 
     /*
      * =======================================================
-     * RETURN CREATED JOB
+     * RESPONSE
      * =======================================================
      */
 
@@ -924,10 +887,6 @@ export async function POST(request) {
         job.employer
           ?.email ||
         "",
-
-      /*
-       * Return department values immediately too.
-       */
 
       department:
         job.department ||

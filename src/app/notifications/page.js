@@ -20,18 +20,23 @@ import {
 export default function NotificationsPage() {
   const router = useRouter();
 
-  const [items, setItems] = useState([]);
+  const [items, setItems] =
+    useState([]);
 
-  const [read, setRead] = useState({});
+  const [user, setUser] =
+    useState(null);
 
-  const [user, setUser] = useState(null);
+  const [error, setError] =
+    useState("");
 
-  const [error, setError] = useState("");
+  const [loading, setLoading] =
+    useState(true);
 
-  const [loading, setLoading] = useState(true);
+  const [markingAll, setMarkingAll] =
+    useState(false);
 
   // =========================================================
-  // GET CURRENT USER
+  // GET USER
   // =========================================================
 
   const getUser = () => {
@@ -43,7 +48,7 @@ export default function NotificationsPage() {
   };
 
   // =========================================================
-  // ROLE-SPECIFIC CLIENT FILTER
+  // ROLE FILTER
   // =========================================================
 
   const filterNotificationsForUser = (
@@ -54,20 +59,31 @@ export default function NotificationsPage() {
       return [];
     }
 
-    if (currentUser?.role === "SEEKER") {
+    if (
+      currentUser?.role ===
+      "SEEKER"
+    ) {
       return notifications.filter(
         (notification) =>
-          notification?.kind === "application" ||
-          notification?.kind === "message" ||
-          notification?.kind === "interview"
+          notification?.kind ===
+            "application" ||
+          notification?.kind ===
+            "message" ||
+          notification?.kind ===
+            "interview"
       );
     }
 
-    if (currentUser?.role === "EMPLOYER") {
+    if (
+      currentUser?.role ===
+      "EMPLOYER"
+    ) {
       return notifications.filter(
         (notification) =>
-          notification?.kind === "application" ||
-          notification?.kind === "message"
+          notification?.kind ===
+            "application" ||
+          notification?.kind ===
+            "message"
       );
     }
 
@@ -75,7 +91,7 @@ export default function NotificationsPage() {
   };
 
   // =========================================================
-  // LOAD NOTIFICATIONS
+  // LOAD
   // =========================================================
 
   const load = async () => {
@@ -83,66 +99,38 @@ export default function NotificationsPage() {
       setLoading(true);
       setError("");
 
-      const currentUser = getUser();
+      const currentUser =
+        getUser();
 
       if (!currentUser) {
-        router.replace("/auth/login");
+        router.replace(
+          "/auth/login"
+        );
         return;
       }
 
-      setUser(currentUser);
-
-      // -------------------------------------------------------
-      // LOAD SAVED READ STATE FIRST
-      // -------------------------------------------------------
-
-      let savedRead = {};
-
-      if (currentUser?.id) {
-        try {
-          const stored =
-            localStorage.getItem(
-              `notification-read-${currentUser.id}`
-            );
-
-          savedRead = stored
-            ? JSON.parse(stored)
-            : {};
-
-          if (
-            !savedRead ||
-            typeof savedRead !== "object"
-          ) {
-            savedRead = {};
-          }
-        } catch {
-          savedRead = {};
-        }
-      }
-
-      setRead(savedRead);
-
-      // -------------------------------------------------------
-      // LOAD SERVER NOTIFICATIONS
-      // -------------------------------------------------------
-
-      const data = await apiFetch(
-        "/api/notifications"
+      setUser(
+        currentUser
       );
+
+      const data =
+        await apiFetch(
+          "/api/notifications"
+        );
 
       const notifications =
         Array.isArray(data)
           ? data
           : [];
 
-      const filteredNotifications =
+      const filtered =
         filterNotificationsForUser(
           notifications,
           currentUser
         );
 
       setItems(
-        filteredNotifications
+        filtered
       );
     } catch (err) {
       console.error(
@@ -164,160 +152,212 @@ export default function NotificationsPage() {
   // =========================================================
 
   useEffect(() => {
-    const currentUser = getUser();
+    const currentUser =
+      getUser();
 
     if (!currentUser) {
-      router.replace("/auth/login");
+      router.replace(
+        "/auth/login"
+      );
+
       return;
     }
 
-    setUser(currentUser);
+    setUser(
+      currentUser
+    );
 
     load();
   }, [router]);
 
   // =========================================================
-  // SAVE READ STATE
+  // MARK ONE READ
   // =========================================================
 
-  const saveReadState = (next) => {
-    const currentUser = getUser();
-
-    if (!currentUser?.id) {
-      return;
-    }
-
-    setRead(next);
-
-    localStorage.setItem(
-      `notification-read-${currentUser.id}`,
-      JSON.stringify(next)
-    );
-  };
-
-  // =========================================================
-  // MARK SINGLE NOTIFICATION AS READ
-  // =========================================================
-
-  const mark = (id) => {
-    if (!id) {
-      return;
-    }
-
-    const next = {
-      ...read,
-      [id]: true,
-    };
-
-    saveReadState(next);
-  };
-
-  // =========================================================
-  // MARK ALL AS READ
-  // =========================================================
-
-  const markAll = () => {
-    const currentUser = getUser();
-
-    if (!currentUser?.id) {
-      return;
-    }
-
-    const next = {
-      ...read,
-    };
-
-    items.forEach((notification) => {
-      if (notification?.id) {
-        next[notification.id] = true;
-      }
-    });
-
-    saveReadState(next);
-  };
-
-  // =========================================================
-  // HANDLE NOTIFICATION CLICK
-  // =========================================================
-
-  const handleNotificationClick = (
+  const markRead = async (
     notification
   ) => {
-    if (!notification) {
+    if (!notification?.id) {
       return;
     }
 
-    mark(notification.id);
+    try {
+      await apiFetch(
+        "/api/notifications",
+        {
+          method: "PATCH",
 
-    if (notification.href) {
-      router.push(
-        notification.href
+          body: JSON.stringify({
+            id:
+              notification.id,
+          }),
+        }
       );
 
-      return;
-    }
-
-    if (
-      notification.kind ===
-      "interview"
-    ) {
-      router.push(
-        "/jobs/interviews"
+      // Remove it immediately from
+      // the unread-only screen.
+      setItems((current) =>
+        current.filter(
+          (item) =>
+            item.id !==
+            notification.id
+        )
       );
-
-      return;
-    }
-
-    if (
-      notification.kind ===
-      "message"
-    ) {
-      router.push(
-        "/messages"
-      );
-
-      return;
-    }
-
-    if (
-      notification.kind ===
-      "application"
-    ) {
-      router.push(
-        "/applications"
+    } catch (error) {
+      console.error(
+        "[Mark Notification Read]",
+        error
       );
     }
   };
 
   // =========================================================
-  // ONLY UNREAD NOTIFICATIONS ARE DISPLAYED
+  // MARK ALL READ
+  // =========================================================
+
+  const markAll = async () => {
+    if (
+      markingAll ||
+      !items.some(
+        (item) =>
+          !item.isRead
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setMarkingAll(
+        true
+      );
+
+      await apiFetch(
+        "/api/notifications",
+        {
+          method: "PATCH",
+
+          body: JSON.stringify({
+            markAll: true,
+          }),
+        }
+      );
+
+      // Everything currently displayed
+      // is now read, so clear the list.
+      setItems([]);
+    } catch (error) {
+      console.error(
+        "[Mark All Notifications Read]",
+        error
+      );
+
+      setError(
+        error?.message ||
+          "Unable to mark all notifications as read."
+      );
+    } finally {
+      setMarkingAll(
+        false
+      );
+    }
+  };
+
+  // =========================================================
+  // CLICK NOTIFICATION
+  // =========================================================
+
+  const handleNotificationClick =
+    async (
+      notification
+    ) => {
+      if (!notification) {
+        return;
+      }
+
+      await markRead(
+        notification
+      );
+
+      if (
+        notification.href
+      ) {
+        router.push(
+          notification.href
+        );
+
+        return;
+      }
+
+      if (
+        notification.kind ===
+        "interview"
+      ) {
+        router.push(
+          "/jobs/interviews"
+        );
+
+        return;
+      }
+
+      if (
+        notification.kind ===
+        "message"
+      ) {
+        router.push(
+          "/messages"
+        );
+
+        return;
+      }
+
+      if (
+        notification.kind ===
+        "application"
+      ) {
+        router.push(
+          "/applications"
+        );
+      }
+    };
+
+  // =========================================================
+  // ONLY UNREAD
   // =========================================================
 
   const unreadItems =
     items.filter(
-      (notification) =>
-        !read[
-          notification.id
-        ]
+      (item) =>
+        !item.isRead
     );
 
   const unread =
     unreadItems.length;
 
   // =========================================================
-  // NOTIFICATION ICON
+  // ICON
   // =========================================================
 
-  const getIcon = (kind) => {
-    if (kind === "message") {
+  const getIcon = (
+    kind
+  ) => {
+    if (
+      kind ===
+      "message"
+    ) {
       return "💬";
     }
 
-    if (kind === "interview") {
+    if (
+      kind ===
+      "interview"
+    ) {
       return "📅";
     }
 
-    if (kind === "application") {
+    if (
+      kind ===
+      "application"
+    ) {
       return "📄";
     }
 
@@ -339,7 +379,9 @@ export default function NotificationsPage() {
             type="button"
             className="btn-secondary cursor-pointer"
             onClick={load}
-            disabled={loading}
+            disabled={
+              loading
+            }
           >
             Refresh
           </button>
@@ -348,18 +390,21 @@ export default function NotificationsPage() {
             type="button"
             className="btn-secondary cursor-pointer"
             onClick={markAll}
-            disabled={!unread}
+            disabled={
+              markingAll ||
+              unread === 0
+            }
           >
-            Mark all read
+            {markingAll
+              ? "Marking..."
+              : "Mark all read"}
           </button>
 
         </div>
       }
     >
 
-      {/* =====================================================
-          ERROR
-          ===================================================== */}
+      {/* ERROR */}
 
       {error ? (
         <div className="alert mb-4">
@@ -367,25 +412,20 @@ export default function NotificationsPage() {
         </div>
       ) : null}
 
-      {/* =====================================================
-          HEADER SUMMARY
-          ===================================================== */}
+      {/* SUMMARY */}
 
-      {!loading &&
-      items.length > 0 ? (
+      {!loading ? (
         <div className="mb-5 flex items-center justify-between">
 
-          <div>
-            <p className="text-sm text-slate-400">
-              {unread > 0
-                ? `${unread} unread notification${
-                    unread === 1
-                      ? ""
-                      : "s"
-                  }`
-                : "You're all caught up"}
-            </p>
-          </div>
+          <p className="text-sm text-slate-400">
+            {unread > 0
+              ? `${unread} unread notification${
+                  unread === 1
+                    ? ""
+                    : "s"
+                }`
+              : "You're all caught up"}
+          </p>
 
           {unread > 0 ? (
             <span className="inline-flex items-center rounded-full border border-sky-500/25 bg-sky-500/10 px-3 py-1 text-xs font-bold text-sky-300">
@@ -396,19 +436,15 @@ export default function NotificationsPage() {
         </div>
       ) : null}
 
-      {/* =====================================================
-          LOADING
-          ===================================================== */}
+      {/* LOADING */}
 
       {loading ? (
         <div className="empty">
           Loading notifications...
         </div>
-      ) : !unreadItems.length ? (
+      ) : unreadItems.length === 0 ? (
 
-        /* ===================================================
-           EMPTY / ALL READ
-           =================================================== */
+        /* EMPTY */
 
         <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/50 px-6 py-16 text-center">
 
@@ -431,98 +467,87 @@ export default function NotificationsPage() {
 
       ) : (
 
-        /* ===================================================
-           ONLY UNREAD NOTIFICATIONS
-           =================================================== */
+        /* NOTIFICATIONS */
 
         <div className="space-y-3">
 
           {unreadItems.map(
-            (notification) => {
+            (
+              notification
+            ) => (
+              <button
+                key={
+                  notification.id
+                }
+                type="button"
+                onClick={() =>
+                  handleNotificationClick(
+                    notification
+                  )
+                }
+                className="group w-full cursor-pointer rounded-2xl border border-sky-500/30 bg-sky-500/5 text-left transition hover:border-sky-500/50 hover:bg-sky-500/10"
+              >
 
-              return (
-                <button
-                  key={
-                    notification.id
-                  }
-                  type="button"
-                  onClick={() =>
-                    handleNotificationClick(
-                      notification
-                    )
-                  }
-                  className="group w-full cursor-pointer rounded-2xl border border-sky-500/30 bg-sky-500/5 text-left transition hover:border-sky-500/50 hover:bg-sky-500/10"
-                >
+                <div className="flex gap-4 p-5 sm:p-6">
 
-                  <div className="flex gap-4 p-5 sm:p-6">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-xl">
+                    {getIcon(
+                      notification.kind
+                    )}
+                  </div>
 
-                    {/* ICON */}
+                  <div className="min-w-0 flex-1">
 
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-xl">
-                      {getIcon(
-                        notification.kind
-                      )}
-                    </div>
+                    <div className="flex items-start justify-between gap-3">
 
-                    {/* CONTENT */}
+                      <div className="min-w-0">
 
-                    <div className="min-w-0 flex-1">
+                        <h3 className="font-semibold text-white">
+                          {
+                            notification.title
+                          }
+                        </h3>
 
-                      <div className="flex items-start justify-between gap-3">
-
-                        <div className="min-w-0">
-
-                          <h3 className="font-semibold text-white">
-                            {
-                              notification.title
-                            }
-                          </h3>
-
-                          <p className="mt-1 text-sm leading-6 text-slate-400">
-                            {
-                              notification.message
-                            }
-                          </p>
-
-                        </div>
-
-                        {/* UNREAD */}
-
-                        <span className="mt-1 flex shrink-0 items-center gap-2">
-
-                          <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
-
-                          <span className="hidden text-xs font-semibold text-sky-300 sm:inline">
-                            New
-                          </span>
-
-                        </span>
-
-                      </div>
-
-                      {/* FOOTER */}
-
-                      <div className="mt-3 flex items-center justify-between gap-3">
-
-                        <p className="text-xs text-slate-600">
-                          {shortDate(
-                            notification.createdAt
-                          )}
+                        <p className="mt-1 text-sm leading-6 text-slate-400">
+                          {
+                            notification.message
+                          }
                         </p>
 
-                        <span className="text-xs font-semibold text-sky-400 transition group-hover:text-sky-300">
-                          View →
+                      </div>
+
+                      <span className="mt-1 flex shrink-0 items-center gap-2">
+
+                        <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
+
+                        <span className="hidden text-xs font-semibold text-sky-300 sm:inline">
+                          New
                         </span>
 
-                      </div>
+                      </span>
+
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-3">
+
+                      <p className="text-xs text-slate-600">
+                        {shortDate(
+                          notification.createdAt
+                        )}
+                      </p>
+
+                      <span className="text-xs font-semibold text-sky-400 transition group-hover:text-sky-300">
+                        View →
+                      </span>
 
                     </div>
 
                   </div>
 
-                </button>
-              );
-            }
+                </div>
+
+              </button>
+            )
           )}
 
         </div>
