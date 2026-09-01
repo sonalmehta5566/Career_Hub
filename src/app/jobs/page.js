@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import PageShell from "@/components/PageShell";
 
@@ -638,34 +638,27 @@ export default function JobsPage() {
    * =========================================================
    */
 
-  const jobSuggestions = searchQuery.trim()
-    ? jobs
-        .filter((job) => {
-          const query =
-            searchQuery
-              .trim()
-              .toLowerCase();
+  const jobSuggestions = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return [];
+    }
 
-          const title = String(
-            job.title || ""
-          ).toLowerCase();
+    const query = searchQuery.trim().toLowerCase();
 
-          const company = String(
-            job.company || ""
-          ).toLowerCase();
+    return jobs
+      .filter((job) => {
+        const title = String(job.title || "").toLowerCase();
+        const company = String(job.company || "").toLowerCase();
+        const location = String(job.location || "").toLowerCase();
 
-          const location = String(
-            job.location || ""
-          ).toLowerCase();
-
-          return (
-            title.includes(query) ||
-            company.includes(query) ||
-            location.includes(query)
-          );
-        })
-        .slice(0, 5)
-    : [];
+        return (
+          title.includes(query) ||
+          company.includes(query) ||
+          location.includes(query)
+        );
+      })
+      .slice(0, 5);
+  }, [jobs, searchQuery]);
 
   /*
    * =========================================================

@@ -394,8 +394,12 @@ export default function Navbar() {
     const interval =
       setInterval(
         loadNotifications,
-        10000,
+        60000,
       );
+
+    const handleFocus = () => {
+      loadNotifications();
+    };
 
     /*
      * Allow other components to force a refresh.
@@ -441,6 +445,11 @@ export default function Navbar() {
       handleStorage,
     );
 
+    window.addEventListener(
+      "focus",
+      handleFocus,
+    );
+
     return () => {
       clearInterval(interval);
 
@@ -452,6 +461,11 @@ export default function Navbar() {
       window.removeEventListener(
         "storage",
         handleStorage,
+      );
+
+      window.removeEventListener(
+        "focus",
+        handleFocus,
       );
     };
   }, [

@@ -48,14 +48,21 @@ export async function apiFetch(url, options = {}) {
     headers["Content-Type"] = "application/json";
   }
 
+  const method =
+    String(options.method || "GET").toUpperCase();
+
+  const requestOptions = {
+    ...options,
+    headers,
+    ...(method === "GET" && !Object.prototype.hasOwnProperty.call(options, "cache")
+      ? { cache: "no-cache" }
+      : {}),
+  };
+
   let response;
 
   try {
-    response = await fetch(url, {
-      ...options,
-      headers,
-      cache: "no-store",
-    });
+    response = await fetch(url, requestOptions);
   } catch (error) {
     console.error(
       `[apiFetch] Network error: ${url}`,

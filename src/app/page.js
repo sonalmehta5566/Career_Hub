@@ -1,17 +1,21 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+
+function getStoredUser() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    return JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    return null;
+  }
+}
 
 export default function HomePage() {
-  const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    try {
-      setUser(JSON.parse(localStorage.getItem("user") || "null"));
-    } catch {
-      setUser(null);
-    }
-  }, []);
+  const [user] = useState(() => getStoredUser());
 
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import PageShell from "@/components/PageShell";
 import { apiFetch, getStoredUser, money, shortDate } from "@/lib/client";
@@ -60,46 +60,50 @@ export default function DashboardPage() {
       .finally(() => setLoading(false));
   }, [router]);
 
+  const employer = user?.role === "EMPLOYER";
+  const cards = employer ? employerCards : seekerCards;
+
+  const stats = useMemo(
+    () =>
+      employer
+        ? [
+            ["Active Jobs", data.length],
+            [
+              "Applicants",
+              data.reduce(
+                (n, j) => n + (j.applications?.length || 0),
+                0
+              ),
+            ],
+            [
+              "Approved",
+              data.reduce(
+                (n, j) =>
+                  n +
+                  (j.applications?.filter(
+                    (a) => a.status === "APPROVED"
+                  ).length || 0),
+                0
+              ),
+            ],
+          ]
+        : [
+            ["Applications", data.length],
+            [
+              "Approved",
+              data.filter((a) => a.status === "APPROVED").length,
+            ],
+            [
+              "Pending",
+              data.filter((a) => a.status === "PENDING").length,
+            ],
+          ],
+    [data, employer]
+  );
+
   if (!user) {
     return <div className="min-h-screen bg-slate-950" />;
   }
-
-  const employer = user.role === "EMPLOYER";
-  const cards = employer ? employerCards : seekerCards;
-
-  const stats = employer
-    ? [
-        ["Active Jobs", data.length],
-        [
-          "Applicants",
-          data.reduce(
-            (n, j) => n + (j.applications?.length || 0),
-            0
-          ),
-        ],
-        [
-          "Approved",
-          data.reduce(
-            (n, j) =>
-              n +
-              (j.applications?.filter(
-                (a) => a.status === "APPROVED"
-              ).length || 0),
-            0
-          ),
-        ],
-      ]
-    : [
-        ["Applications", data.length],
-        [
-          "Approved",
-          data.filter((a) => a.status === "APPROVED").length,
-        ],
-        [
-          "Pending",
-          data.filter((a) => a.status === "PENDING").length,
-        ],
-      ];
 
   return (
     <PageShell
