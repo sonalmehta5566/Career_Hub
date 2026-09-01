@@ -14,6 +14,7 @@ import {
 } from "next/navigation";
 
 import { logoutHandler } from "@/app/actions/auth";
+import { apiFetch } from "@/lib/client";
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -342,17 +343,33 @@ export default function Navbar() {
         setRead(currentRead);
 
         /*
-         * Count ONLY notifications that are NOT in
-         * the current role's read map.
+         * Count unread notifications from BOTH sources:
+         * - the server-side isRead flag
+         * - the browser read map used for client-side tracking
+         *
+         * This prevents notifications from staying unread after
+         * they were already marked read on the server or in the
+         * current role's local storage map.
          */
 
         const unreadCount =
           data.reduce(
             (count, notification) => {
+              const isReadByServer =
+                Boolean(
+                  notification?.isRead,
+                );
+
+              const isReadByClient =
+                Boolean(
+                  currentRead[
+                    notification.id
+                  ],
+                );
+
               if (
-                !currentRead[
-                  notification.id
-                ]
+                !isReadByServer &&
+                !isReadByClient
               ) {
                 return count + 1;
               }
@@ -510,7 +527,7 @@ export default function Navbar() {
   // =========================================================
 
   const markNotificationAsRead =
-    (notificationId) => {
+    async (notificationId) => {
       if (
         !user?.id ||
         !user?.role ||
@@ -539,18 +556,51 @@ export default function Navbar() {
         );
       }
 
+      try {
+        await apiFetch(
+          "/api/notifications",
+          {
+            method: "PATCH",
+            body: JSON.stringify({
+              id: notificationId,
+            }),
+          },
+        );
+      } catch (error) {
+        console.error(
+          "[Navbar] Unable to mark notification as read:",
+          error,
+        );
+      }
+
       /*
-       * Recalculate from the CURRENT notification feed only.
+       * Recalculate from the CURRENT notification feed using
+       * both local and server read flags.
        */
 
       const nextCount =
         notifications.reduce(
           (count, notification) => {
-            return nextRead[
-              notification.id
-            ]
-              ? count
-              : count + 1;
+            const isReadByServer =
+              Boolean(
+                notification?.isRead,
+              );
+
+            const isReadByClient =
+              Boolean(
+                nextRead[
+                  notification.id
+                ],
+              );
+
+            if (
+              !isReadByServer &&
+              !isReadByClient
+            ) {
+              return count + 1;
+            }
+
+            return count;
           },
           0,
         );
@@ -647,7 +697,7 @@ export default function Navbar() {
   // =========================================================
 
   const markAllAsRead =
-    () => {
+    async () => {
       if (
         !user?.id ||
         !user?.role
@@ -687,6 +737,23 @@ export default function Navbar() {
           JSON.stringify(
             nextRead,
           ),
+        );
+      }
+
+      try {
+        await apiFetch(
+          "/api/notifications",
+          {
+            method: "PATCH",
+            body: JSON.stringify({
+              markAll: true,
+            }),
+          },
+        );
+      } catch (error) {
+        console.error(
+          "[Navbar] Unable to mark all notifications as read:",
+          error,
         );
       }
 
